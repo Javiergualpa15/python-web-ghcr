@@ -1,0 +1,48 @@
+name: CI/CD Python Docker
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build-and-publish:
+    runs-on: ubuntu-latest
+
+    steps:
+      # 1. Descargar el codigo
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      # 2. Configurar Python
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # 3. Instalar dependencias
+      - name: Instalar dependencias
+        run: python -m pip install -r requirements.txt
+
+      # 4. Ejecutar pruebas
+      - name: Ejecutar Pytest
+        run: python -m pytest -v
+
+      # 5. Definir nombre de la imagen
+      - name: Configurar nombre de imagen
+        run: echo "IMAGE_NAME=ghcr.io/${GITHUB_REPOSITORY,,}:1.0.0" >> "$GITHUB_ENV"
+
+      # 6. Construir imagen Docker
+      - name: Construir imagen Docker
+        run: docker build -t "$IMAGE_NAME" .
+
+      # 7. Autenticarse en GHCR
+      - name: Login en GHCR
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      # 8. Publicar imagen
+      - name: Publicar imagen Docker
+        run: docker push "$IMAGE_NAME"
